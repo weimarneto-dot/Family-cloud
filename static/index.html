@@ -62,10 +62,11 @@
   <form id="sheet-form"></form>
 </div>
 <div id="viewer" hidden role="dialog" aria-label="Preview">
-  <div class="viewer-bar"><strong id="viewer-name"></strong><span class="spacer"></span><a id="viewer-download" class="btn" download>Download</a><button id="viewer-trash" type="button" hidden>Delete</button><button id="viewer-close" type="button">Close</button></div>
-  <div id="viewer-body"></div>
-  <button id="viewer-prev" class="viewer-nav" type="button" aria-label="Previous photo" hidden>‹</button>
-  <button id="viewer-next" class="viewer-nav" type="button" aria-label="Next photo" hidden>›</button>
+  <div id="viewer-body"><div id="viewer-track"></div></div>
+  <div class="viewer-bar"><button id="viewer-close" type="button" aria-label="Close">✕</button><div class="viewer-titles"><strong id="viewer-name"></strong><small id="viewer-meta"></small></div><span class="spacer"></span><a id="viewer-download" class="btn" download>Download</a><button id="viewer-trash" type="button" hidden>Delete</button></div>
+  <button id="viewer-prev" class="viewer-nav" type="button" aria-label="Previous" hidden>‹</button>
+  <button id="viewer-next" class="viewer-nav" type="button" aria-label="Next" hidden>›</button>
+  <div id="viewer-strip" aria-label="Files beside this one" hidden></div>
 </div>
 <div id="toast" role="status" hidden></div>
 <script src="/app.js"></script>

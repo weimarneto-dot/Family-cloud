@@ -73,14 +73,43 @@ input, select { font: inherit; font-size: 16px; color: var(--ink); background: v
 #sheet-form .picker { display: grid; gap: 6px; max-height: 40dvh; overflow-y: auto; }
 #sheet-form .picker button { text-align: left; background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
 
-#viewer { position: fixed; inset: 0; background: rgba(0,0,0,.94); z-index: 6; display: flex; flex-direction: column; color: #fff; }
-.viewer-bar { display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; }
-.viewer-bar strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#viewer-close { background: rgba(255,255,255,.18); }
-#viewer-body { flex: 1; min-height: 0; display: grid; place-items: center; padding: 0 8px calc(8px + env(safe-area-inset-bottom)); }
-#viewer-body img, #viewer-body video { max-width: 100%; max-height: 100%; object-fit: contain; }
-#viewer-body iframe { width: 100%; height: 100%; border: 0; background: #fff; }
-#viewer-body audio { width: min(480px, 90vw); }
+/* the viewer (BUG-0004): the slides fill the screen; the bars float over them and a tap hides them */
+#viewer { position: fixed; inset: 0; z-index: 6; color: #fff; overflow: hidden; overscroll-behavior: contain; }
+#viewer::before { content: ""; position: absolute; inset: 0; background: #000; opacity: var(--fade, 1); }     /* fades as it is pulled down to close */
+#viewer-body { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+#viewer.zoomed #viewer-body { cursor: move; }
+#viewer-track { position: absolute; inset: 0; will-change: transform; }
+#viewer-track .slide { position: absolute; top: 0; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden;
+  padding: calc(64px + env(safe-area-inset-top)) 0 calc(76px + env(safe-area-inset-bottom)); }
+#viewer.bare #viewer-track .slide { padding: 0; }
+#viewer-track .zoom { width: 100%; height: 100%; display: grid; place-items: center; transform-origin: center; will-change: transform; }
+#viewer-track .zoom img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; background: center / contain no-repeat; pointer-events: none; }
+#viewer-track video { max-width: 100%; max-height: 100%; background: #000; }
+#viewer-track iframe { width: 100%; height: 100%; border: 0; background: #fff; }
+#viewer-track .card { display: grid; justify-items: center; gap: 10px; padding: 24px; max-width: min(420px, 90vw); text-align: center; }
+#viewer-track .card .badge { width: 96px; height: 120px; border-radius: 14px; background: rgba(255,255,255,.12); display: grid; place-items: center; font-weight: 700; font-size: 1.1rem; letter-spacing: .04em; }
+#viewer-track .card .card-thumb { max-width: 200px; max-height: 200px; border-radius: 12px; }
+#viewer-track .card .card-name { font-weight: 600; word-break: break-word; }
+#viewer-track .card .card-meta { color: rgba(255,255,255,.65); font-size: .9rem; }
+#viewer-track .card .card-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px; }
+#viewer-track .card audio { width: min(380px, 80vw); }
+.viewer-bar { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 18px;
+  background: linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,0)); transition: opacity .2s; z-index: 2; }
+.viewer-titles { display: grid; min-width: 0; }
+.viewer-titles strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-titles small { color: rgba(255,255,255,.7); font-size: .8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viewer-bar button, .viewer-bar .btn, #viewer-track .card .btn, #viewer-track .card button { color: #fff; }
+#viewer-close { background: rgba(255,255,255,.18); width: 40px; height: 40px; padding: 0; border-radius: 999px; flex: none; }
+#viewer-download { background: rgba(255,255,255,.18); color: #fff; }
+#viewer-strip { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 3px; overflow-x: auto; padding: 14px 12px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.6)); scrollbar-width: none; transition: opacity .2s; z-index: 2; }
+#viewer-strip::-webkit-scrollbar { display: none; }
+#viewer-strip button { flex: none; position: relative; width: 44px; height: 52px; padding: 0; border-radius: 6px; overflow: hidden; background: rgba(255,255,255,.14);
+  color: #fff; font-size: .62rem; font-weight: 700; opacity: .6; transition: width .2s, opacity .2s; min-height: 0; }
+#viewer-strip button.on { width: 64px; opacity: 1; outline: 2px solid #fff; outline-offset: -2px; }
+#viewer-strip button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#viewer-strip button.video::after { content: "▶"; position: absolute; right: 3px; bottom: 2px; font-size: 10px; text-shadow: 0 1px 3px #000; }
+#viewer.bare .viewer-bar, #viewer.bare #viewer-strip, #viewer.bare .viewer-nav { opacity: 0; pointer-events: none; }
 #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #222; color: #fff; padding: 10px 14px; border-radius: 10px; z-index: 7; max-width: 90vw; font-size: .9rem; }
 
 .fm-logo{height:22px;width:auto;vertical-align:middle;margin-right:6px;flex:none}
@@ -100,6 +129,8 @@ h1 .fm-logo{height:30px}
 #photos .day { margin: 18px 2px 8px; font-size: .95rem; font-weight: 600; color: var(--ink); }
 #photos .day:first-child { margin-top: 4px; }
 .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(31%, 150px), 1fr)); gap: 3px; }
+#photos[data-cols] .pgrid { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }       /* a pinch chose how many across */
+#photos { touch-action: pan-y; }
 .ptile { position: relative; padding: 0; border: 0; border-radius: 4px; overflow: hidden; aspect-ratio: 1; background: var(--soft); cursor: pointer; min-height: 0; display: block; }
 .ptile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .15s; }
 .ptile:hover img { transform: scale(1.03); }
@@ -108,8 +139,8 @@ h1 .fm-logo{height:30px}
 .ptile.video::after { content: "▶"; position: absolute; right: 6px; bottom: 5px; color: #fff; font-size: 13px; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
 #photos-more { height: 1px; }
 @media (max-width: 520px) { #photos { padding: 0 2px; } .pgrid { gap: 2px; } .ptile { border-radius: 0; } #photos .day { margin-left: 10px; } }
-/* the viewer steps through the photos: arrows at the sides, swipe on a phone */
-.viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 64px; border-radius: 12px; background: rgba(255,255,255,.14); color: #fff; font-size: 34px; line-height: 1; padding: 0; }
+/* the viewer's arrows at the sides (a mouse); a phone swipes */
+.viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 64px; border-radius: 12px; background: rgba(255,255,255,.14); color: #fff; font-size: 34px; line-height: 1; padding: 0; z-index: 2; transition: opacity .2s; }
 .viewer-nav:hover { background: rgba(255,255,255,.26); }
 #viewer-prev { left: 10px; } #viewer-next { right: 10px; }
 #viewer-trash { background: rgba(255,90,90,.28); }
