@@ -83,7 +83,10 @@ function media(args, ext) {
     await page.click(`#list li:has-text('${first}')`);
     await page.waitForSelector("#viewer:not([hidden])");
     check(await page.$("#viewer-track") !== null, "the viewer is a track of slides side by side");
-    const box = await page.locator("#viewer-stage").boundingBox().catch(() => null);
+    // the list must not show through behind the picture: the viewer's backdrop is black and opaque
+    const backdrop = await page.$eval("#viewer", (v) => { const b = getComputedStyle(v, "::before"); return [b.backgroundColor, b.opacity]; }).catch(() => []);
+    check(backdrop[0] === "rgb(0, 0, 0)" && +backdrop[1] === 1, "the viewer's backdrop is black and opaque " + JSON.stringify(backdrop));
+    const box = await page.locator("#viewer-body").boundingBox().catch(() => null);
     check(!!box, "the viewer has a stage the slides move in");
     if (box) {
       const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
