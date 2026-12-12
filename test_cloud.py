@@ -641,6 +641,18 @@ class PhotosLink(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertNotIn("photos_url", me)
 
+    def test_photos_name_the_folder_they_are_in(self):
+        c = self.serve(None)
+        st, folder, _ = c.post("/api/folder", {"parent": None, "name": "Holidays"})
+        self.assertEqual(st, 201, folder)
+        png = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                            "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+        self.assertEqual(c.upload("in.png", png, folder["id"])[0], 200)
+        self.assertEqual(c.upload("top.png", png)[0], 200)
+        items = {i["name"]: i for i in c.get("/api/photos")[1]["items"]}
+        self.assertEqual(items["in.png"]["parent"], folder["id"], "fMily Photos' Show in Cloud opens this folder")
+        self.assertIsNone(items["top.png"]["parent"])
+
     def test_only_a_web_address_or_a_port_is_taken(self):
         for good in ("http://127.0.0.1:8793/", "https://h.example:8456/", ":8456"):
             self.assertEqual(cloud.photos_url_arg(good), good)
