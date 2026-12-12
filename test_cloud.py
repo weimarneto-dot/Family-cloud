@@ -612,5 +612,42 @@ class Static(Case):
             self.assertEqual(c.raw("GET", evil)[0], 404, evil)
 
 
+class PhotosLink(unittest.TestCase):
+    """BUG-0005: with --photos-url, Cloud's page hands its Photos tab to fMily Photos; /api/me tells the page where it is."""
+
+    def serve(self, photos_url):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / "static").mkdir()
+        (root / "static" / "index.html").write_text("<!doctype html><title>cloud</title>")
+        httpd = cloud.make_server("127.0.0.1", 0, root / "data", static_dir=root / "static", photos_url=photos_url)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        httpd.RequestHandlerClass.store.add_user("pia", "Pia", "correct horse", None)
+        c = Client(httpd.server_address[1])
+        self.assertEqual(c.login("pia")[0], 200)
+        return c
+
+    def test_me_names_fmily_photos_when_set(self):
+        for url in ("https://lenovo.example.ts.net:8456/", ":8456"):
+            status, me, _ = self.serve(url).get("/api/me")
+            self.assertEqual(status, 200)
+            self.assertEqual(me.get("photos_url"), url)
+
+    def test_me_has_no_photos_url_by_default(self):
+        status, me, _ = self.serve(None).get("/api/me")
+        self.assertEqual(status, 200)
+        self.assertNotIn("photos_url", me)
+
+    def test_only_a_web_address_or_a_port_is_taken(self):
+        for good in ("http://127.0.0.1:8793/", "https://h.example:8456/", ":8456"):
+            self.assertEqual(cloud.photos_url_arg(good), good)
+        for bad in ("javascript:alert(1)", "//evil.example/", ":0", ":99999", "ftp://h/", "https://h/\"x", ""):
+            with self.assertRaises(Exception, msg=bad):
+                cloud.photos_url_arg(bad)
+
+
 if __name__ == "__main__":
     unittest.main()
