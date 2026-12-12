@@ -40,5 +40,10 @@ IDs (`BUG-####`) are per repository, count up, and are never reused. Entry forma
 - Evidence: `static/app.js` (`main` `1157fe1`): the Photos tab runs `loadPhotos()`, Cloud's own grid; no link to fMily Photos anywhere. `/api/photos` items (`Store.describe`) carry no folder, so another app cannot say where a photo is. The page reads no address from the URL, so no link can open a folder.
 - Verify: `node tests/photos_link.js` on main's page stops at "#/folder/<id> opens that folder"; `python3 -m unittest test_cloud.PhotosLink` on main: `TypeError: make_server() got an unexpected keyword argument 'photos_url'`.
 - Fix: `--photos-url` (`https://host:port/` or `:port` on the host the page came from; nothing else is taken): `/api/me` hands it to the page; the Photos tab opens fMily Photos (at the top window when Cloud is framed); a picture's actions get "Open in Photos" (`#/photo/<id>`); `#/folder/<id>` opens that folder and is taken out of the address; `/api/photos` items carry `parent`. Without `--photos-url` nothing changes.
-- Check: (pending the gate)
-- Done: (pending)
+- Check:
+  - `test_cloud.PhotosLink` (4 tests): red 2026-12-12 06:16:49Z at `3771ec1` (`TypeError: make_server() got an unexpected keyword argument 'photos_url'`, 3 errors); the parent test alone red 06:18:18Z (`KeyError: 'parent'`, the server without that field); green from `4862916`.
+  - `tests/browser/photos_link.js` (Playwright, ports 8961-8962): red 06:24:34Z on main's `static/app.js` (stopped at "#/folder/<id> opens that folder"); green at `4862916`.
+- Done:
+  - Three runs at `d9fc15e` (with family-OS `01b32fc`), `bash ~/logs/fos8/gate-links.sh <n>` with a throwaway HOME and TMPDIR, queued by `when-free.sh`, 2026-12-12 09:46:14Z, 09:48:56Z, 09:51:36Z: `test_cloud` Ran 40 OK, `test_photos` Ran 4 OK, `test_sso` Ran 12 OK, `test_not_shared` Ran 5 OK, `test_downloads` Ran 5 OK, `tests/smoke.js` 29 ok 0 FAIL, `tests/photos_link.js` all ok; strays none; in each run.
+  - Not verified: a real iPhone; Cloud framed inside fMily Play (the tab opens Photos in the top window; not tried); merging beside #5 (both add a register entry after BUG-0003, so a splice).
+  - Review: none yet (the author does not review this). Not live.
