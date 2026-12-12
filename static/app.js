@@ -94,7 +94,9 @@ async function start() {
   $("login").hidden = true;
   $("app").hidden = false;
   $("me-name").textContent = state.me.display_name;
-  Object.assign(state, { tab: "files", folder: null });
+  const linked = /^#\/folder\/([1-9][0-9]{0,15})$/.exec(location.hash);      // BUG-0005: fMily Photos' "Show in Cloud"
+  Object.assign(state, { tab: "files", folder: linked ? Number(linked[1]) : null });
+  if (linked) history.replaceState(null, "", location.pathname + location.search);
   $("search").value = "";
   paintMe();
   await load();
@@ -186,8 +188,20 @@ function download(item) {
   a.remove();
 }
 
+// BUG-0005: with --photos-url the family has one Photos: Cloud's Photos tab opens fMily Photos, pictures get "Open in Photos"
+function photosUrl(hash) {
+  const u = state.me && state.me.photos_url;
+  if (!u) return null;
+  return (u.startsWith(":") ? location.protocol + "//" + location.hostname + u + "/" : u) + (hash || "");
+}
+function goPhotos(hash) { window.open(photosUrl(hash), framed ? "_top" : "_self"); }
+const PHOTO_KIND = /^(image|video)\//;
+
 for (const b of document.querySelectorAll("#tabs button")) {
-  b.addEventListener("click", () => { state.tab = b.dataset.tab; state.folder = null; $("search").value = ""; load(); });
+  b.addEventListener("click", () => {
+    if (b.dataset.tab === "photos" && photosUrl()) return goPhotos();
+    state.tab = b.dataset.tab; state.folder = null; $("search").value = ""; load();
+  });
 }
 let searchTimer = 0;
 $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(load, 300); });
@@ -291,7 +305,11 @@ function actions(item) {
     }, "danger");
   } else {
     if (item.kind === "folder") b("Open", () => openItem(item));
-    else { if (VIEWABLE.test(item.mime || "")) b("Open", () => openItem(item)); b("Download", () => download(item)); }
+    else {
+      if (VIEWABLE.test(item.mime || "")) b("Open", () => openItem(item));
+      if (mine && photosUrl() && PHOTO_KIND.test(item.mime || "")) b("Open in Photos", () => goPhotos("#/photo/" + item.id));
+      b("Download", () => download(item));
+    }
     if (canChange) b("Rename", () => nameSheet("Rename", item.name, "Save", (name) => api("/api/rename", { id: item.id, name })));
     if (canChange && mine) b("Move", () => movePicker(item));
     if (mine) b("Share with family", () => shareSheet(item));

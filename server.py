@@ -431,7 +431,7 @@ class Store:
             out.append({"id": r["id"], "name": r["name"], "kind": r["kind"], "size": r["size"], "mime": r["mime"], "owner": r["owner_id"],
                         "modified": r["modified"], "created": r["created"], "role": role, "shared": r["id"] in shared,
                         "trashed": r["trashed"], "thumb": bool(r["mime"] in THUMBABLE and r["blob"]),
-                        "taken": r["taken"] if "taken" in r.keys() else None})
+                        "taken": r["taken"] if "taken" in r.keys() else None, "parent": r["parent_id"]})
         return out
 
     @staticmethod
@@ -825,6 +825,7 @@ class Handler(BaseHTTPRequestHandler):
     static_dir = HERE / "static"
     secure_cookie = False
     sso = None                 # sso_mod.Sso when Downloader Web accounts may sign in
+    photos_url = None          # BUG-0005: fMily Photos (--photos-url), handed to the page by /api/me
     server_version = "FamilyCloud"
 
     def log_message(self, fmt, *args):
@@ -971,7 +972,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         s = self.store
         if path == "/api/me":
-            return self.send_json(s.me(user))
+            me = s.me(user)
+            if self.photos_url:                       # BUG-0005: the page hands its Photos tab to fMily Photos
+                me = dict(me, photos_url=self.photos_url)
+            return self.send_json(me)
         if path == "/api/users":
             if self.sso is not None:
                 s.ensure_sso_users(self.sso.directory(self.dlw_token()))          # everybody in the family, not only who has already opened Cloud
@@ -1152,10 +1156,22 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
 
-def make_server(host, port, data_dir, secure_cookie=False, static_dir=None, require_mount=None, sso_upstream=None, dw_users=None, dw_files=None):
+PHOTOS_URL = re.compile(r"https?://[A-Za-z0-9.\-\[\]:]+(/[A-Za-z0-9._~/\-]*)?|:([0-9]{1,5})")
+
+
+def photos_url_arg(value):
+    """--photos-url: where fMily Photos is, as a web address (https://host:8456/) or a port on the host the page came from (:8456)."""
+    m = PHOTOS_URL.fullmatch(value or "")
+    if not m or (m.group(2) is not None and not 1 <= int(m.group(2)) <= 65535):
+        raise argparse.ArgumentTypeError("--photos-url takes https://host:port/ or :port")
+    return value
+
+
+def make_server(host, port, data_dir, secure_cookie=False, static_dir=None, require_mount=None, sso_upstream=None, dw_users=None, dw_files=None,
+                photos_url=None):
     handler = type("BoundHandler", (Handler,), {
         "store": Store(data_dir, require_mount), "limiter": LoginLimiter(), "secure_cookie": secure_cookie, "sso": sso_mod.Sso(sso_upstream) if sso_upstream else None,
-        "static_dir": Path(static_dir) if static_dir else HERE / "static"})
+        "static_dir": Path(static_dir) if static_dir else HERE / "static", "photos_url": photos_url_arg(photos_url) if photos_url else None})
     httpd = ThreadingHTTPServer((host, port), handler)
     httpd.daemon_threads = True
     if dw_users and dw_files:                       # what a person's Downloader and Uploader made shows in their own Cloud (see downloads.py)
@@ -1187,6 +1203,8 @@ def main(argv=None):
     s.add_argument("--dw-users", default="", metavar="FILE", help="Downloader Web's users.json: with --dw-files, each person's Downloader/Uploader files appear in their own Cloud, in a folder called Downloads")
     s.add_argument("--dw-files", default="", metavar="DIR", help="Downloader Web's user folders (default there: ~/DownloaderUsers)")
     s.add_argument("--require-mount", default="", help="refuse uploads unless this directory is a mount point (the big drive)")
+    s.add_argument("--photos-url", type=photos_url_arg, default=None, metavar="URL",
+                   help="fMily Photos (https://host:8456/ or :8456 on the same host): the Photos tab opens it, pictures get Open in Photos")
     a = sub.add_parser("add-user")
     a.add_argument("username")
     a.add_argument("--name", default="")
@@ -1207,7 +1225,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
     try:
         if args.cmd == "serve":
-            httpd = make_server(args.host, args.port, args.data_dir, args.secure_cookie, require_mount=args.require_mount or None, sso_upstream=args.sso or None, dw_users=args.dw_users or None, dw_files=args.dw_files or None)
+            httpd = make_server(args.host, args.port, args.data_dir, args.secure_cookie, require_mount=args.require_mount or None, sso_upstream=args.sso or None, dw_users=args.dw_users or None, dw_files=args.dw_files or None,
+                                photos_url=args.photos_url)
             print(f"fMily Cloud on http://{args.host}:{args.port}/  (data {args.data_dir}"
                   f"{', needs ' + args.require_mount + ' mounted' if args.require_mount else ''})", file=sys.stderr)
             try:
